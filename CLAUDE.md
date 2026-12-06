@@ -146,7 +146,11 @@ karaoke-song-request/
 
 ## 部署（GitHub Pages）
 
-repo Settings → Pages → Source 選 `main` 分支、根目錄 `/`。網址為 `https://<帳號>.github.io/<repo>/`。
+repo Settings → Pages → Source 選 `main` 分支、根目錄 `/`。
+
+- repo：https://github.com/chino8201/gude-karaoke-song
+- 網址：https://chino8201.github.io/gude-karaoke-song/
+- 推送到 `main` 後約一兩分鐘自動更新。
 
 ## 測試方式
 
