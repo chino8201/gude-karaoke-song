@@ -1,0 +1,13 @@
+# 系統產生的檔案
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 編輯器與本機設定
+.vscode/
+.idea/
+.claude/settings.local.json
+
+# 專案不使用 npm，萬一誤裝也不要上傳
+node_modules/
+package-lock.json

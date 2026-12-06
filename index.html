@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>卡拉OK點歌</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 頁首：現正播放 + 控制鈕 -->
+  <header class="topbar">
+    <div class="brand" aria-hidden="true">🎤</div>
+
+    <div class="now">
+      <div class="now-line">
+        <span id="now-label" class="label">現正播放</span>
+        <span id="now-title" class="now-title">請點歌</span>
+        <span id="now-singer" class="singer"></span>
+      </div>
+      <div class="now-line next">
+        <span class="label">下一首</span>
+        <span id="next-title" class="next-title">—</span>
+        <span id="next-singer" class="singer"></span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="btn-start" class="btn primary" type="button">▶ 開始播放</button>
+      <button id="btn-pause" class="btn" type="button"><span id="pause-label">⏸ 暫停</span><kbd>空白鍵</kbd></button>
+      <button id="btn-skip" class="btn" type="button"><span id="skip-label">⏭ 切歌</span><kbd>N</kbd></button>
+      <button id="btn-restart" class="btn" type="button"><span>↺ 重唱</span><kbd>R</kbd></button>
+      <button id="btn-toggle-side" class="btn ghost" type="button" title="收合／展開點歌區" aria-expanded="true">⇥</button>
+    </div>
+  </header>
+
+  <div id="tab-notice" class="notice" hidden>⚠️ 這個網頁已在其他分頁開啟，請只留一個分頁，避免重複播放或清單錯亂。</div>
+  <div id="yt-notice" class="notice" hidden>⚠️ 無法連到 YouTube，請檢查網路後重新整理。</div>
+
+  <main class="layout">
+    <!-- 播放器 -->
+    <section class="stage">
+      <div class="player-box">
+        <div id="main-player"></div>
+
+        <!-- 轉場畫面：只在兩首歌之間的倒數時顯示（此時沒有影片在播），下一首開始前一定先移除 -->
+        <div id="transition-screen" class="transition-screen" hidden>
+          <div class="ts-label">下一首</div>
+          <div id="ts-title" class="ts-title"></div>
+          <div id="ts-singer" class="ts-singer"></div>
+          <div class="ts-count">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="ts-ring-bg" cx="50" cy="50" r="45"></circle>
+              <circle id="ts-ring" class="ts-ring" cx="50" cy="50" r="45"></circle>
+            </svg>
+            <span id="ts-seconds" class="ts-seconds"></span>
+          </div>
+          <div class="ts-actions">
+            <button id="ts-start" class="btn primary" type="button">⏭ 立即開始</button>
+            <button id="ts-pause" class="btn" type="button">⏸ 暫停倒數</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 點歌與清單 -->
+    <aside class="side" id="side">
+      <section class="card add-card">
+        <!-- 1. 誰要唱 -->
+        <div class="singer-row" id="singer-row">
+          <span class="singer-label">點歌人</span>
+          <div id="singer-chips" class="chips"></div>
+          <div id="singer-tools" class="singer-tools"></div>
+        </div>
+
+        <!-- 管理點歌人：在卡片內展開，不遮住畫面 -->
+        <div id="singer-panel" class="singer-panel" hidden>
+          <div class="panel-head">
+            <h2>管理點歌人</h2>
+            <button id="singer-panel-close" class="btn small" type="button">完成</button>
+          </div>
+
+          <div class="manage-add">
+            <input id="singer-new" type="text" maxlength="12" placeholder="輸入名字，按 Enter 新增" aria-label="新增點歌人">
+            <button id="singer-new-btn" class="btn" type="button">新增</button>
+          </div>
+
+          <ul id="singer-manage-list" class="list manage-list"></ul>
+          <p id="singer-manage-empty" class="empty">還沒有點歌人</p>
+          <p class="hint">點名字可以直接改名，改名後已點的歌與歌單也會一起更新。刪除點歌人不會刪掉歌單，同名加回來就會恢復。</p>
+
+          <div class="backup-row">
+            <span class="hint">全部歌單備份（換電腦用）</span>
+            <button id="backup-export" class="btn small" type="button">⬇ 匯出</button>
+            <button id="backup-import" class="btn small" type="button">⬆ 匯入</button>
+            <input id="backup-file" type="file" accept=".json,application/json" hidden>
+          </div>
+
+          <div class="backup-row">
+            <span class="hint">清除這台電腦上的所有點歌資料</span>
+            <button id="reset-all" class="btn small danger" type="button">全部清除</button>
+          </div>
+
+          <div id="singer-note" class="panel-note" role="status" hidden>
+            <span id="singer-note-text"></span>
+            <button id="singer-undo" class="btn small" type="button" hidden>復原</button>
+          </div>
+        </div>
+
+        <!-- 2. 找歌 -->
+        <div class="search-row">
+          <input id="yt-keyword" type="search" placeholder="想唱什麼？輸入歌名或歌手">
+          <button id="btn-yt-search" class="btn" type="button">到 YouTube 找歌</button>
+        </div>
+
+        <!-- 3. 貼網址 → 檢查 → 點歌 -->
+        <form id="add-form" autocomplete="off">
+          <div class="url-row">
+            <input id="url-input" type="text" inputmode="url" placeholder="貼上 YouTube 影片網址" aria-label="YouTube 網址">
+            <button id="btn-paste" class="btn" type="button" hidden title="第一次使用會詢問剪貼簿權限；允許後，從 YouTube 複製網址切回來就會自動貼上">📋 貼上</button>
+          </div>
+
+          <div id="check-status" class="status" aria-live="polite"></div>
+
+          <div class="actions">
+            <button id="btn-add" class="btn primary" type="submit" disabled>點歌</button>
+            <button id="btn-insert" class="btn" type="button" disabled>插播</button>
+          </div>
+
+          <div class="preview-box"><div id="preview-player"></div></div>
+        </form>
+      </section>
+
+      <!-- 目前點歌人的歌單：選了點歌人才顯示，預設收合 -->
+      <details id="playlist-card" class="card playlist-card" hidden>
+        <summary><span><span id="playlist-name"></span> 的歌單</span> <span id="playlist-count" class="count">0</span> <span class="hint">（常唱的在上面）</span></summary>
+        <div class="playlist-tools">
+          <button id="pl-copy" class="btn small" type="button">📋 複製歌單</button>
+          <button id="pl-import" class="btn small" type="button">📥 貼上匯入</button>
+          <button id="pl-clear" class="btn small danger" type="button">清空歌單</button>
+        </div>
+        <div id="pl-box" class="pl-box" hidden>
+          <textarea id="pl-text" rows="5" placeholder="每行一個 YouTube 網址，網址後面可以接歌名" aria-label="歌單內容"></textarea>
+          <div id="pl-note" class="hint"></div>
+          <div class="pl-box-actions">
+            <button id="pl-ok" class="btn small primary" type="button" disabled>加入</button>
+            <button id="pl-cancel" class="btn small" type="button">取消</button>
+          </div>
+        </div>
+        <ul id="playlist-list" class="list scroll"></ul>
+        <p id="playlist-empty" class="empty">還沒有歌。用這個名字點歌，就會自動記在這裡</p>
+      </details>
+
+      <section class="card queue-card">
+        <div class="card-head">
+          <h2>已點歌曲 <span id="queue-count" class="count">0</span></h2>
+          <button id="btn-clear" class="btn small danger" type="button">清空</button>
+        </div>
+        <ol id="queue-list" class="list scroll"></ol>
+        <p id="queue-empty" class="empty">還沒有人點歌</p>
+      </section>
+
+      <details class="card history-card">
+        <summary>最近點過 <span class="hint">（被切掉的歌可以從這裡插播回來）</span></summary>
+        <div class="history-tools">
+          <button id="btn-clear-history" class="btn small danger" type="button">清空紀錄</button>
+        </div>
+        <ul id="history-list" class="list scroll"></ul>
+        <p id="history-empty" class="empty">還沒有紀錄</p>
+      </details>
+    </aside>
+  </main>
+
+  <!-- 切歌／重唱確認：出現在按鈕下方，同時暫停播放 -->
+  <div id="confirm-pop" class="confirm-pop" role="alertdialog" aria-labelledby="confirm-title" hidden>
+    <div id="confirm-title" class="confirm-title"></div>
+    <div id="confirm-song" class="confirm-song"></div>
+    <div class="confirm-actions">
+      <button id="confirm-ok" class="btn primary" type="button"><span id="confirm-ok-label"></span><kbd>Enter</kbd></button>
+      <button id="confirm-cancel" class="btn" type="button"><span>取消</span><kbd>Esc</kbd></button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button id="toast-action" class="btn small" type="button" hidden></button>
+  </div>
+
+  <script src="js/youtube.js"></script>
+  <script src="js/playlist.js"></script>
+  <script src="js/checker.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/app.js"></script>
+  <script src="https://www.youtube.com/iframe_api" onerror="markYouTubeFailed()"></script>
+</body>
+</html>
